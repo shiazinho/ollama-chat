@@ -1,95 +1,147 @@
 # Ollama Chat
 
-A local, DeepSeek-style chat interface for your Ollama models. Streaming
-responses, markdown with syntax-highlighted code, a thinking panel for reasoning
-models, model switching, and stop/regenerate — all running on your machine.
+A local, DeepSeek-style chat interface for your [Ollama](https://ollama.com) models.
+Streaming responses, markdown with syntax-highlighted code, a collapsible thinking
+panel for reasoning models, model switching, and stop/regenerate — all running on
+your own machine. No API keys, no cloud, no telemetry.
 
-Chats are kept **in memory only** and are cleared on refresh (MVP scope, no
-persistence).
+> **Status:** MVP. Chats are kept **in memory only** and are cleared on refresh —
+> there is no persistence yet.
+
+## Features
+
+- Sidebar with your locally installed models and live Ollama connection status
+- Model picker with a DeepSeek-style **Think** toggle for reasoning models
+- Token-by-token streaming with **Stop** and **Regenerate**
+- Markdown (GFM): tables, lists, syntax highlighting, and per-block copy buttons
+- Collapsible thinking panel that streams reasoning tokens separately
+- Auto-scroll that follows the stream, plus a jump-to-latest button
+- Responsive layout — the sidebar becomes a drawer on mobile
+- Clear, actionable error states when Ollama is offline or a model is missing
+
+## Tech stack
+
+React 19 · TypeScript · Vite · Tailwind CSS v4 · Express 5 · Node.js
 
 ## Requirements
 
-- Node.js 20+ (tested on Node 22)
-- Ollama running locally with at least one model
+- **Node.js 20+** (tested on Node 22)
+- **Ollama** running locally, with at least one model pulled
 
-On this machine Ollama and its models live outside the defaults:
+## Getting started
+
+### 1. Start Ollama
 
 ```bash
-OLLAMA_MODELS="$HOME/.local/share/ollama/models" \
-  "$HOME/.local/opt/ollama/bin/ollama" serve
+ollama serve          # usually already running as a service
+ollama pull llama3.2  # or any model you like
 ```
 
-Leave that running in a separate terminal. Check it with:
+Verify it is reachable:
 
 ```bash
 curl -s http://127.0.0.1:11434/api/tags
 ```
 
-## Install and run
+### 2. Run the app
 
 ```bash
-cd ~/projects/deepseek-ollama
+git clone https://github.com/shiazinho/ollama-chat.git
+cd ollama-chat
 npm install
-
-# development: Express on :8080, UI on :5173 with /api proxy
 npm run dev
-# open http://localhost:5173
-
-# production build + server on :8080
-npm run build
-npm start
-# open http://localhost:8080
 ```
 
-Port `3000` is used by the existing Open WebUI instance, so this app uses `8080`.
+Open <http://localhost:5173>.
+
+`npm run dev` starts the Express API on port `8080` and the Vite dev server on
+`5173`, with `/api` proxied to the API.
+
+### 3. Production build
+
+```bash
+npm run build
+npm start
+```
+
+Open <http://localhost:8080>. The Express server serves the built UI from `dist/`
+and falls back to `index.html`, so it works as a single process.
 
 ## Configuration
 
-Copy `.env.example` to `.env` if you need different values:
+The server reads plain environment variables (see `.env.example`), so pass them on
+the command line or export them in your shell:
 
-| Variable          | Default                 | Description                    |
-| ----------------- | ----------------------- | ------------------------------ |
-| `OLLAMA_BASE_URL` | `http://127.0.0.1:11434` | Where Ollama listens           |
-| `PORT`            | `8080`                  | Express server port            |
+```bash
+OLLAMA_BASE_URL=http://192.168.1.42:11434 PORT=9000 npm start
+```
 
-`API_TARGET` can change the Vite dev proxy target (default `http://127.0.0.1:8080`).
+| Variable          | Default                  | Description                                   |
+| ----------------- | ------------------------ | --------------------------------------------- |
+| `OLLAMA_BASE_URL` | `http://127.0.0.1:11434` | Where the Ollama server listens                |
+| `PORT`            | `8080`                   | Port for the Express server and production UI  |
+| `API_TARGET`      | `http://127.0.0.1:8080`  | Vite dev proxy target for `/api` (dev only)     |
 
-## Features
+If Ollama runs somewhere else — a different port, a container, or another machine
+on your network — point `OLLAMA_BASE_URL` at it.
 
-- Sidebar with local model list, connection status, and new chat
-- Model picker and DeepSeek-style "Think" toggle
-- Token streaming with stop and regenerate
-- Markdown (GFM), tables, syntax highlighting, and per-block copy
-- Collapsible thinking panel for reasoning models
-- Auto-scroll with a jump-to-latest button
-- Responsive layout: sidebar drawer on mobile
-- Clear error states when Ollama is offline
+## Scripts
+
+| Command             | What it does                                     |
+| ------------------- | ------------------------------------------------ |
+| `npm run dev`       | API with `--watch` + Vite dev server (hot reload) |
+| `npm run build`     | Type-check and build the UI into `dist/`          |
+| `npm start`         | Serve `dist/` and the API from Express            |
+| `npm run typecheck` | Run `tsc --noEmit` without building               |
 
 ## API
 
-The Express server proxies Ollama so the browser never deals with CORS:
+The browser never talks to Ollama directly — the Express server proxies requests,
+so there are no CORS issues and the Ollama host stays private.
 
-- `GET /api/health` — reachability and Ollama version
-- `GET /api/models` — list of installed models
-- `POST /api/chat` — streams Ollama's NDJSON chat output
+| Endpoint          | Method | Description                                                    |
+| ----------------- | ------ | -------------------------------------------------------------- |
+| `/api/health`     | `GET`  | Reachability plus the Ollama version                           |
+| `/api/models`     | `GET`  | Installed models (`/api/tags` passthrough)                     |
+| `/api/chat`       | `POST` | Streams Ollama's NDJSON chat output; body: `{ model, messages, think }` |
 
-## Project layout
+The `/api/chat` stream is aborted upstream when the client disconnects, so pressing
+Stop releases the model immediately.
+
+## Project structure
 
 ```
 server/index.mjs        Express proxy + static file server
 src/App.tsx             layout, model loading, scroll behavior
 src/hooks/useChat.ts    messages, streaming, stop, regenerate
 src/lib/api.ts          model fetch + NDJSON stream parser
-src/components/         Sidebar, Welcome, ChatMessage, Composer, Markdown…
+src/components/         Sidebar, Welcome, ChatMessage, Composer, Markdown, …
+src/types.ts            shared chat and model types
 ```
 
 ## Troubleshooting
 
-**"Ollama is not reachable"** — start the server with the `OLLAMA_MODELS`
-variable shown above, then press Retry.
+**"Could not reach Ollama"** — make sure `ollama serve` is running and
+`OLLAMA_BASE_URL` matches its address, then press Retry.
 
-**Models list is empty** — `ollama list` with the same `OLLAMA_MODELS` value; pull
-one (for example `ollama pull qwen3.5:9b`).
+**Model list is empty** — pull a model with `ollama pull <model>` and confirm it
+shows up in `ollama list`.
 
-**Slow responses** — CPU-only inference is slow; lower the context size in the
-model's Modelfile or set `OLLAMA_NUM_PARALLEL=1` / `OLLAMA_MAX_LOADED_MODELS=1`.
+**Slow responses** — CPU-only inference is slow by nature. Try a smaller model or
+a smaller context, or set `OLLAMA_NUM_PARALLEL=1` and
+`OLLAMA_MAX_LOADED_MODELS=1` to avoid swapping models in and out of memory.
+
+**Port already in use** — start with a different `PORT` (and matching `API_TARGET`
+if you change the API port while developing).
+
+## Limitations
+
+- Chats live in memory only; refreshing the page clears them.
+- No authentication — this is meant for local, single-user use. Don't expose it to
+  the internet as-is.
+- Single-turn request/response only; no tool calling, files, or image input yet.
+
+## License
+
+No license file has been added yet. Until one is, treat the code as
+all-rights-reserved. Open an issue if you'd like a specific license applied.
