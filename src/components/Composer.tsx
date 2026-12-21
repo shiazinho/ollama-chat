@@ -4,6 +4,8 @@ import type { OllamaModel } from '../types'
 import { ModelPicker } from './ModelPicker'
 
 interface ComposerProps {
+  /** Text to place in the box; a new object replaces what is there. */
+  draft: { text: string } | null
   models: OllamaModel[]
   selectedModel: string
   onSelectModel: (name: string) => void
@@ -18,6 +20,7 @@ interface ComposerProps {
 const MAX_HEIGHT = 192
 
 export function Composer({
+  draft,
   models,
   selectedModel,
   onSelectModel,
@@ -37,6 +40,16 @@ export function Composer({
     element.style.height = 'auto'
     element.style.height = `${Math.min(element.scrollHeight, MAX_HEIGHT)}px`
   }, [text])
+
+  useEffect(() => {
+    if (!draft) return
+    setText(draft.text)
+    const element = textareaRef.current
+    if (!element) return
+    element.value = draft.text
+    element.focus()
+    element.setSelectionRange(draft.text.length, draft.text.length)
+  }, [draft])
 
   const canSend = text.trim().length > 0 && !isStreaming && !disabled
 

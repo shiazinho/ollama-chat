@@ -95,7 +95,8 @@ export async function streamChat({
     }
 
     buffer += decoder.decode()
-    if (buffer.trim()) handleLine(buffer)
+    if (handleLine(buffer)) return
+    throw new Error('The answer was cut off. Try again.')
   } finally {
     reader.releaseLock()
   }

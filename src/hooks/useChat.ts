@@ -1,5 +1,6 @@
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { streamChat } from '../lib/api'
+import { loadMessages, saveMessages } from '../lib/storage'
 import type { ChatMessage, WireMessage } from '../types'
 
 interface GenerationOptions {
@@ -24,11 +25,22 @@ function toWire(messages: ChatMessage[]): WireMessage[] {
 }
 
 export function useChat() {
-  const [messages, setMessages] = useState<ChatMessage[]>([])
+  const [messages, setMessages] = useState<ChatMessage[]>(loadMessages)
   const [isStreaming, setIsStreaming] = useState(false)
-  const messagesRef = useRef<ChatMessage[]>([])
+  const messagesRef = useRef<ChatMessage[]>(messages)
   const abortRef = useRef<AbortController | null>(null)
   const streamingRef = useRef(false)
+
+  // Not on every token: a refresh mid-answer is covered by `pagehide`.
+  useEffect(() => {
+    if (!isStreaming) saveMessages(messages)
+  }, [messages, isStreaming])
+
+  useEffect(() => {
+    const save = () => saveMessages(messagesRef.current)
+    window.addEventListener('pagehide', save)
+    return () => window.removeEventListener('pagehide', save)
+  }, [])
 
   const commit = useCallback(
     (updater: (previous: ChatMessage[]) => ChatMessage[]) => {
@@ -106,10 +118,8 @@ export function useChat() {
         if (controller.signal.aborted) {
           commit((previous) =>
             previous.map((message) =>
-              message.id === assistantId &&
-              message.content === '' &&
-              !message.thinking
-                ? { ...message, content: 'Generation stopped.' }
+              message.id === assistantId && message.content === ''
+                ? { ...message, stopped: true }
                 : message,
             ),
           )

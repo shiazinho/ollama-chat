@@ -85,6 +85,8 @@ export function ChatMessage({
           <Markdown content={message.content} streaming={streamingHere} />
         ) : streamingHere ? (
           <ThinkingDots />
+        ) : message.stopped ? (
+          <p className="text-sm italic text-muted">Generation stopped.</p>
         ) : null}
 
         {message.error && (
@@ -94,9 +96,9 @@ export function ChatMessage({
           </div>
         )}
 
-        {!streamingHere && message.content && (
+        {!streamingHere && (message.content || isLast) && (
           <div className="mt-1.5 flex items-center gap-0.5 opacity-100 transition-opacity md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100">
-            <CopyButton text={message.content} />
+            {message.content && <CopyButton text={message.content} />}
             {isLast && (
               <button
                 type="button"
