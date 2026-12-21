@@ -5,8 +5,8 @@ Streaming responses, markdown with syntax-highlighted code, a collapsible thinki
 panel for reasoning models, model switching, and stop/regenerate — all running on
 your own machine. No API keys, no cloud, no telemetry.
 
-> **Status:** MVP. Chats are kept **in memory only** and are cleared on refresh —
-> there is no persistence yet.
+> **Status:** MVP. The current chat survives a refresh, but it lives in its browser
+> tab only and is erased when you close it — there is no chat history yet.
 
 ## Features
 
@@ -16,6 +16,7 @@ your own machine. No API keys, no cloud, no telemetry.
 - Markdown (GFM): tables, lists, syntax highlighting, and per-block copy buttons
 - Collapsible thinking panel that streams reasoning tokens separately
 - Auto-scroll that follows the stream, plus a jump-to-latest button
+- Keeps the chat on refresh and remembers your model and **Think** choice
 - Responsive layout — the sidebar becomes a drawer on mobile
 - Clear, actionable error states when Ollama is offline or a model is missing
 
@@ -80,6 +81,7 @@ OLLAMA_BASE_URL=http://192.168.1.42:11434 PORT=9000 npm start
 | ----------------- | ------------------------ | --------------------------------------------- |
 | `OLLAMA_BASE_URL` | `http://127.0.0.1:11434` | Where the Ollama server listens                |
 | `PORT`            | `8080`                   | Port for the Express server and production UI  |
+| `HOST`            | `127.0.0.1`              | Address to listen on; `0.0.0.0` opens it to your network |
 | `API_TARGET`      | `http://127.0.0.1:8080`  | Vite dev proxy target for `/api` (dev only)     |
 
 If Ollama runs somewhere else — a different port, a container, or another machine
@@ -93,6 +95,7 @@ on your network — point `OLLAMA_BASE_URL` at it.
 | `npm run build`     | Type-check and build the UI into `dist/`          |
 | `npm start`         | Serve `dist/` and the API from Express            |
 | `npm run typecheck` | Run `tsc --noEmit` without building               |
+| `npm test`          | Server and client tests (needs Node 22.18+, not Ollama) |
 
 ## API
 
@@ -115,6 +118,7 @@ server/index.mjs        Express proxy + static file server
 src/App.tsx             layout, model loading, scroll behavior
 src/hooks/useChat.ts    messages, streaming, stop, regenerate
 src/lib/api.ts          model fetch + NDJSON stream parser
+src/lib/storage.ts      saved chat, model and Think choice
 src/components/         Sidebar, Welcome, ChatMessage, Composer, Markdown, …
 src/types.ts            shared chat and model types
 ```
@@ -136,9 +140,9 @@ if you change the API port while developing).
 
 ## Limitations
 
-- Chats live in memory only; refreshing the page clears them.
-- No authentication — this is meant for local, single-user use. Don't expose it to
-  the internet as-is.
+- One chat at a time, kept in the browser tab; closing the tab erases it.
+- No authentication — this is meant for local, single-user use. The server only
+  listens on this machine unless you set `HOST`. Don't expose it to the internet as-is.
 - Single-turn request/response only; no tool calling, files, or image input yet.
 
 ## License

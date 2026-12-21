@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { AlertTriangle, ArrowDown, Menu } from 'lucide-react'
 import { fetchModels } from './lib/api'
+import { loadModel, loadThink, saveModel, saveThink } from './lib/storage'
 import { useChat } from './hooks/useChat'
 import { Sidebar } from './components/Sidebar'
 import { Welcome } from './components/Welcome'
@@ -13,10 +14,16 @@ export default function App() {
   const [models, setModels] = useState<OllamaModel[]>([])
   const [modelsLoading, setModelsLoading] = useState(true)
   const [modelsError, setModelsError] = useState<string | null>(null)
-  const [selectedModel, setSelectedModel] = useState('')
-  const [think, setThink] = useState(false)
+  const [selectedModel, setSelectedModel] = useState(loadModel)
+  const [think, setThink] = useState(loadThink)
+  const [draft, setDraft] = useState<{ text: string } | null>(null)
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [pinned, setPinned] = useState(true)
+
+  // The remembered model counts only once Ollama confirms it is installed.
+  const activeModel = models.some((model) => model.name === selectedModel)
+    ? selectedModel
+    : ''
 
   const scrollRef = useRef<HTMLDivElement>(null)
   const { messages, isStreaming, send, stop, regenerate, clear } = useChat()
@@ -61,13 +68,13 @@ export default function App() {
   }
 
   const handleSend = (text: string) => {
-    if (!selectedModel) return
+    if (!activeModel) return
     setPinned(true)
-    send(text, { model: selectedModel, think })
+    send(text, { model: activeModel, think })
   }
 
   const handleRegenerate = () => {
-    regenerate({ model: selectedModel, think })
+    regenerate({ model: activeModel, think })
   }
 
   const handleNewChat = () => {
@@ -78,7 +85,13 @@ export default function App() {
 
   const handleSelectModel = (name: string) => {
     setSelectedModel(name)
+    saveModel(name)
     setSidebarOpen(false)
+  }
+
+  const handleToggleThink = () => {
+    setThink(!think)
+    saveThink(!think)
   }
 
   const scrollToBottom = () => {
@@ -116,7 +129,7 @@ export default function App() {
               <LogoMark size={22} />
             </span>
             <span className="truncate text-sm font-medium">
-              {selectedModel || 'Ollama Chat'}
+              {activeModel || 'Ollama Chat'}
             </span>
           </div>
 
@@ -140,7 +153,10 @@ export default function App() {
           >
             <div className="mx-auto flex min-h-full w-full max-w-3xl flex-col px-4 pb-6 pt-4 md:px-6">
               {messages.length === 0 ? (
-                <Welcome onPick={handleSend} disabled={!selectedModel} />
+                <Welcome
+                  onPick={(text) => setDraft({ text })}
+                  disabled={!activeModel}
+                />
               ) : (
                 <div className="space-y-7 pb-2">
                   {messages.map((message, index) => (
@@ -193,15 +209,16 @@ export default function App() {
             )}
 
             <Composer
+              draft={draft}
               models={models}
-              selectedModel={selectedModel}
+              selectedModel={activeModel}
               onSelectModel={handleSelectModel}
               think={think}
-              onToggleThink={() => setThink((previous) => !previous)}
+              onToggleThink={handleToggleThink}
               onSend={handleSend}
               onStop={stop}
               isStreaming={isStreaming}
-              disabled={!selectedModel}
+              disabled={!activeModel}
             />
 
             <p className="mt-2 text-center text-[11px] text-muted">

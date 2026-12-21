@@ -8,6 +8,8 @@ export interface ChatMessage {
   thinking?: string
   model?: string
   error?: boolean
+  /** Stopped before any answer text arrived. */
+  stopped?: boolean
 }
 
 export interface WireMessage {

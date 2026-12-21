@@ -165,7 +165,7 @@ export function Sidebar({
               {models.length > 0 ? 'Ollama connected' : 'Ollama offline'}
             </div>
             <p className="mt-1.5 text-[11px] leading-relaxed text-muted">
-              Chats live in memory only and are lost on refresh.
+              This chat stays in this tab and is erased when you close it.
             </p>
           </div>
         </div>

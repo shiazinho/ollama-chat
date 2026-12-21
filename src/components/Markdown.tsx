@@ -1,4 +1,4 @@
-import { useState, useRef, isValidElement, type ReactNode } from 'react'
+import { memo, useState, useRef, isValidElement, type ReactNode } from 'react'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import rehypeHighlight from 'rehype-highlight'
@@ -43,7 +43,8 @@ function CodeBlock({ children }: { children?: ReactNode }) {
   )
 }
 
-export function Markdown({
+/** Memoised so that a streamed token does not re-render every earlier answer. */
+export const Markdown = memo(function Markdown({
   content,
   streaming = false,
 }: {
@@ -68,4 +69,4 @@ export function Markdown({
       </ReactMarkdown>
     </div>
   )
-}
+})
